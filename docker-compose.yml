@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: savior
+      POSTGRES_USER: savior
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-savior_dev_only}
+    ports: ["5432:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U savior -d savior"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  api:
+    build: ./backend
+    environment:
+      PORT: "8080"
+      APP_ENV: ${APP_ENV:-development}
+    ports: ["${API_PORT:-8080}:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+  web:
+    build: ./apps/miniapp
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+    ports: ["${WEB_PORT:-5173}:5173"]
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  postgres_data:
